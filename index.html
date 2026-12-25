@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f6f8">
+<title>便持ち帰り文章作成</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 14px 36px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f6f8; color: #202124; }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 23px; margin: 8px 0 6px; }
+  .lead { color: #5f6368; font-size: 14px; margin: 0 0 20px; line-height: 1.6; }
+  .panel { background: white; border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px #0000000d; margin-bottom: 14px; }
+  .field { display: grid; grid-template-columns: 1fr 112px; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #eceff1; }
+  .field:last-child { border-bottom: 0; }
+  label { font-size: 16px; font-weight: 600; }
+  input { width: 100%; padding: 12px 10px; border: 1px solid #c8cdd2; border-radius: 10px; font-size: 18px; text-align: center; background: white; color: #202124; }
+  input:focus, textarea:focus { outline: 2px solid #7aa7ff; border-color: #3977e8; }
+  #remarks { width: 100%; min-height: 90px; resize: vertical; padding: 12px; border: 1px solid #c8cdd2; border-radius: 10px; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: left; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  button { border: 0; border-radius: 11px; padding: 14px 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  #make { background: #1769e0; color: white; grid-column: 1 / -1; }
+  #copy { background: #e8f0fe; color: #174ea6; }
+  #reset { background: #eef0f2; color: #333; }
+  #sendLine { background: #06c755; color: white; grid-column: 1 / -1; }
+  #sendPin { width: 100%; text-align: left; font-size: 16px; }
+  textarea { width: 100%; min-height: 190px; resize: vertical; padding: 13px; border: 1px solid #c8cdd2; border-radius: 10px; font: 16px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .hint { font-size: 13px; color: #666; line-height: 1.6; margin: 10px 0 0; }
+  #status { min-height: 20px; margin: 9px 0 0; font-size: 13px; color: #16734a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>便持ち帰り文章作成</h1>
+  <p class="lead">数字を入力して「文章を作成」を押すと、LINEに貼り付ける文章ができます。</p>
+
+  <section class="panel" aria-label="数量入力">
+    <div class="field"><label for="bin">便番号</label><input id="bin" type="number" inputmode="numeric" min="0" step="1" placeholder="例：2"></div>
+    <div class="field"><label for="rack">ラック（山）</label><input id="rack" type="number" inputmode="numeric" min="0" step="1" placeholder="例：3"></div>
+    <div class="field"><label for="emptyRack">空ラック（山）</label><input id="emptyRack" type="number" inputmode="numeric" min="0" step="1" placeholder="例：2"></div>
+    <div class="field"><label for="saya">サヤ（山）</label><input id="saya" type="number" inputmode="numeric" min="0" step="1" placeholder="例：5"></div>
+    <div class="field"><label for="emptySaya">空サヤ（山）</label><input id="emptySaya" type="number" inputmode="numeric" min="0" step="1" placeholder="例：1"></div>
+    <div class="field"><label for="wj">WJ（台）</label><input id="wj" type="number" inputmode="numeric" min="0" step="1" placeholder="例：2"></div>
+    <div class="field"><label for="inspection">2次検査（台）</label><input id="inspection" type="number" inputmode="numeric" min="0" step="1" placeholder="例：1"></div>
+    <div class="field"><label for="ds">DS（山）</label><input id="ds" type="number" inputmode="numeric" min="0" step="1" placeholder="例：4"></div>
+    <div class="field"><label for="returnTime">帰る時間</label><input id="returnTime" type="time" inputmode="numeric" aria-label="帰る時間"></div>
+    <div style="padding-top:14px;"><label for="remarks">備考</label><textarea id="remarks" placeholder="連絡事項などを入力してください" style="margin-top:8px;"></textarea></div>
+    <div class="actions">
+      <button id="make" type="button">文章を作成</button>
+      <button id="copy" type="button">文章をコピー</button>
+      <button id="reset" type="button">入力をクリア</button>
+      <button id="sendLine" type="button">LINEグループに送信</button>
+    </div>
+    <p class="hint">LINE送信には、管理者から案内された送信用PINが必要です。</p>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel">
+    <label for="result">完成した文章</label>
+    <textarea id="result" readonly placeholder="ここに完成した文章が表示されます。"></textarea>
+    <p class="hint">「文章をコピー」を押してからLINEのトーク画面に貼り付けてください。</p>
+  </section>
+</main>
+<script>
+(() => {
+  const fields = ["bin", "rack", "emptyRack", "saya", "emptySaya", "wj", "inspection", "ds", "returnTime"];
+  const $ = id => document.getElementById(id);
+  const status = message => { $("status").textContent = message; };
+  $("make").addEventListener("click", () => {
+    const values = fields.map(id => $(id).value.trim());
+    const missing = fields.findIndex((id, i) => values[i] === "");
+    if (missing !== -1) {
+      status("未入力の項目があります：「" + document.querySelector('label[for="' + fields[missing] + '"]').textContent + "」を入力してください。");
+      $(fields[missing]).focus();
+      return;
+    }
+    const [bin, rack, emptyRack, saya, emptySaya, wj, inspection, ds, returnTime] = values;
+    const remarks = $("remarks").value.trim();
+    $("result").value =
+      `${bin}便持ち帰り\n` +
+      `ラック　　 ${rack}山\n` +
+      `空ラック　 ${emptyRack}山\n` +
+      `サヤ　　　 ${saya}山\n` +
+      `空サヤ　　 ${emptySaya}山\n` +
+      `WJ　　　　 ${wj}台\n` +
+      `2次検査　　${inspection}台\n` +
+      `DS　　　　 ${ds}山\n` +
+      `帰る時間　 ${returnTime}` +
+      (remarks ? `\n備考　　　 ${remarks}` : "");
+    status("文章を作成しました。");
+  });
+  $("copy").addEventListener("click", async () => {
+    const text = $("result").value;
+    if (!text) { status("先に「文章を作成」を押してください。"); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      status("コピーしました。LINEに貼り付けてください。");
+    } catch (e) {
+      $("result").focus();
+      $("result").select();
+      status("自動コピーできない場合は、選択された文章をコピーしてください。");
+    }
+  });
+  $("sendLine").addEventListener("click", async () => {
+    const text = $("result").value;
+    if (!text) { status("先に「文章を作成」を押してください。"); return; }
+    const pin = window.prompt("送信用PINを入力してください。");
+    if (pin === null) return;
+    const button = $("sendLine");
+    button.disabled = true;
+    button.textContent = "送信中…";
+    try {
+      const response = await fetch("/.netlify/functions/line-send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, pin })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "送信に失敗しました。");
+      status("LINEグループに送信しました。");
+    } catch (error) {
+      status(error.message || "送信できませんでした。設定を確認してください。");
+    } finally {
+      button.disabled = false;
+      button.textContent = "LINEグループに送信";
+    }
+  });
+  $("reset").addEventListener("click", () => {
+    fields.forEach(id => $(id).value = "");
+    $("remarks").value = "";
+    $("result").value = "";
+    status("入力をクリアしました。");
+  });
+})();
+</script>
+</body>
+</html>
