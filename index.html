@@ -105,27 +105,45 @@
   $("sendLine").addEventListener("click", async () => {
     const text = $("result").value;
     if (!text) { status("先に「文章を作成」を押してください。"); return; }
-    const pin = window.prompt("送信用PINを入力してください。");
-    if (pin === null) return;
-    const button = $("sendLine");
-    button.disabled = true;
-    button.textContent = "送信中…";
-    try {
-      const response = await fetch("/.netlify/functions/line-send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, pin })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "送信に失敗しました。");
-      status("LINEグループに送信しました。");
-    } catch (error) {
-      status(error.message || "送信できませんでした。設定を確認してください。");
-    } finally {
-      button.disabled = false;
-      button.textContent = "LINEグループに送信";
-    }
+
+let pin = localStorage.getItem("APP_SEND_PIN");
+
+if (!pin) {
+  pin = window.prompt("送信用PINを入力してください。");
+  if (pin === null) return;
+}
+
+const button = $("sendLine");
+button.disabled = true;
+button.textContent = "送信中…";
+
+try {
+  const response = await fetch("/.netlify/functions/line-send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, pin })
   });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem("APP_SEND_PIN");
+    }
+    throw new Error(data.error || "送信に失敗しました。");
+  }
+
+  localStorage.setItem("APP_SEND_PIN", pin);
+  status("LINEグループに送信しました。");
+
+} catch (error) {
+  status(error.message || "送信できませんでした。設定を確認してください。");
+
+} finally {
+  button.disabled = false;
+  button.textContent = "LINEグループに送信";
+}
+});
   $("reset").addEventListener("click", () => {
     fields.forEach(id => $(id).value = "");
     $("remarks").value = "";
