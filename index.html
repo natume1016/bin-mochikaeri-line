@@ -161,13 +161,18 @@ try {
   button.textContent = "LINEグループに送信";
 }
 });
-  $("reset").addEventListener("click", () => {
-    fields.forEach(id => $(id).value = "");
-    $("remarks").value = "";
-    $("result").value = "";
-    status("入力をクリアしました。");
-  });
-})();
-</script>
-</body>
-</html>
+
+ $("reset").addEventListener("click", () => {
+  fields.forEach(id => $(id).value = "");
+
+  const now = new Date();
+  now.setMinutes(now.getMinutes() + 50);
+  $("returnTime").value =
+    String(now.getHours()).padStart(2, "0") + ":" +
+    String(now.getMinutes()).padStart(2, "0");
+
+  $("remarks").value = "";
+  $("result").value = "";
+  status("入力をクリアしました。");
+});
+  
