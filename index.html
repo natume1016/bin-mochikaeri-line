@@ -67,7 +67,12 @@
   const fields = ["bin", "rack", "emptyRack", "saya", "emptySaya", "wj", "inspection", "ds", "returnTime"];
   const $ = id => document.getElementById(id);
   const status = message => { $("status").textContent = message; };
-  $("make").addEventListener("click", () => {
+ const now = new Date();
+now.setMinutes(now.getMinutes() + 50);
+$("returnTime").value =
+  String(now.getHours()).padStart(2, "0") + ":" +
+  String(now.getMinutes()).padStart(2, "0");
+ $("make").addEventListener("click", () => {
  const values = fields.map(id => $(id).value.trim());
 const bin = $("bin").value.trim();
 const returnTime = $("returnTime").value.trim();
